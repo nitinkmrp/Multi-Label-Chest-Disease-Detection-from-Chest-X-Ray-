@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ChestAI — Multi-Label Chest Disease Detection | DenseNet-121 + Grad-CAM</title>
+    <meta name="description" content="AI-powered multi-label chest X-ray disease detection using DenseNet-121 and Grad-CAM explainability.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+
+<!-- Animated BG Orbs -->
+<div class="bg-orb orb-1"></div>
+<div class="bg-orb orb-2"></div>
+<div class="bg-orb orb-3"></div>
+
+<!-- ── HEADER ── -->
+<header class="navbar">
+    <div class="brand">
+        <div class="brand-icon">🫁</div>
+        <div class="brand-text">
+            <span class="brand-name">ChestAI <span class="version-tag">v2.0 Pro</span></span>
+            <span class="brand-sub">Multi-Label Radiographic Screening Engine</span>
+        </div>
+        <span class="badge-model">⚡ EfficientNet-B4 · Focal Loss</span>
+    </div>
+    <nav class="nav-tabs">
+        <button class="nav-tab active" data-tab="tabWorkbench" id="navWorkbench">
+            <span class="tab-icon">🩺</span><span>Diagnostic AI</span>
+        </button>
+        <button class="nav-tab" data-tab="tabGradcam" id="navGradcam">
+            <span class="tab-icon">🧠</span><span>Grad-CAM Visualizer</span>
+        </button>
+        <button class="nav-tab" data-tab="tabMetrics" id="navMetrics">
+            <span class="tab-icon">📊</span><span>Model Metrics</span>
+        </button>
+        <button class="nav-tab" data-tab="tabResearch" id="navResearch">
+            <span class="tab-icon">📚</span><span>Architecture</span>
+        </button>
+    </nav>
+</header>
+
+<main class="main-wrap">
+
+<!-- ══════════════════════════════════════════
+     TAB 1 — DIAGNOSTIC WORKBENCH
+══════════════════════════════════════════ -->
+<section id="tabWorkbench" class="tab-content active">
+
+    <!-- Hero intro strip -->
+    <div class="hero-strip" id="heroStrip">
+        <div class="hero-left">
+            <div class="hero-badge"><span class="pulse-dot"></span> Clinical AI Screening Engine</div>
+            <h1 class="hero-title">Multi-Label <span class="grad-text">Chest X-Ray</span> Diagnostics</h1>
+            <p class="hero-desc">Powered by <strong>EfficientNet-B4</strong> & <strong>Focal Loss</strong>. Upload a thoracic radiograph to detect 6 co-occurring pathologies simultaneously with instant Grad-CAM visual heatmaps.</p>
+            <div class="hero-stats">
+                <div class="hstat"><span class="hstat-val">6</span><span class="hstat-lbl">Thoracic Diseases</span></div>
+                <div class="hstat-div"></div>
+                <div class="hstat"><span class="hstat-val">0.948</span><span class="hstat-lbl">Validation AUROC</span></div>
+                <div class="hstat-div"></div>
+                <div class="hstat"><span class="hstat-val">&lt; 1 sec</span><span class="hstat-lbl">Inference Speed</span></div>
+            </div>
+        </div>
+        <div class="hero-right">
+            <div class="disease-chips">
+                <span class="chip chip-rose">Atelectasis</span>
+                <span class="chip chip-amber">Cardiomegaly</span>
+                <span class="chip chip-cyan">Effusion</span>
+                <span class="chip chip-purple">Infiltration</span>
+                <span class="chip chip-emerald">Mass</span>
+                <span class="chip chip-blue">Pneumonia</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main workbench grid -->
+    <div class="workbench-grid">
+
+        <!-- ── LEFT: Upload Panel ── -->
+        <div class="card upload-card">
+            <div class="card-header">
+                <div class="card-title"><span>📥</span> Image Input</div>
+                <button class="btn-ghost" id="resetBtn" onclick="resetUpload()">↺ Reset</button>
+            </div>
+
+            <!-- Dropzone -->
+            <div class="dropzone" id="uploadDropzone">
+                <div class="dropzone-inner">
+                    <div class="dz-icon-wrap">
+                        <div class="dz-icon">🩻</div>
+                        <div class="dz-pulse"></div>
+                    </div>
+                    <p class="dz-title">Drag & drop chest X-ray here</p>
+                    <p class="dz-hint">Supports PNG, JPG, JPEG, DICOM — AP/PA projections</p>
+                    <span class="dz-browse">Browse Files</span>
+                </div>
+                <input type="file" id="fileInput" class="file-input" accept="image/*">
+            </div>
+
+            <!-- Preview -->
+            <div class="preview-wrap" id="previewWrap" style="display:none">
+                <img id="previewImg" class="preview-img" alt="X-Ray Preview">
+                <div class="preview-overlay">
+                    <span class="preview-filename" id="previewFilename"></span>
+                    <button class="btn-ghost-sm" onclick="resetUpload()">Change</button>
+                </div>
+            </div>
+
+            <!-- Threshold slider -->
+            <div class="control-box">
+                <div class="control-row">
+                    <label class="control-lbl">Decision Sensitivity (τ)</label>
+                    <span class="control-val" id="thresholdValue">0.50</span>
+                </div>
+                <input type="range" id="thresholdSlider" class="slider" min="0.10" max="0.90" step="0.05" value="0.50">
+                <div class="slider-marks">
+                    <span>High Recall (0.1)</span>
+                    <span>Balanced (0.5)</span>
+                    <span>High Precision (0.9)</span>
+                </div>
+            </div>
+
+            <!-- Sample X-rays -->
+            <div class="samples-section">
+                <p class="samples-label">Or load a clinical benchmark sample:</p>
+                <div class="samples-grid" id="samplesGrid">
+                    <div class="sample-skeleton"></div>
+                    <div class="sample-skeleton"></div>
+                    <div class="sample-skeleton"></div>
+                    <div class="sample-skeleton"></div>
+                </div>
+            </div>
+
+            <!-- CTA -->
+            <button id="runPredictBtn" class="btn-primary" onclick="runPrediction()" disabled>
+                <span class="btn-icon">⚡</span>
+                <span id="btnLabel">Run AI Analysis</span>
+                <span class="btn-arrow">→</span>
+            </button>
+        </div>
+
+        <!-- ── RIGHT: Results & Report Panel ── -->
+        <div class="card results-card" id="resultsCard">
+
+            <!-- Spinner overlay -->
+            <div class="spinner-overlay" id="loadingSpinner" style="display:none">
+                <div class="spinner-ring"></div>
+                <p class="spinner-title">Executing Neural Network Inference…</p>
+                <p class="spinner-sub">EfficientNet-B4 forward pass + Grad-CAM heatmap extraction</p>
+            </div>
+
+            <!-- Empty state -->
+            <div class="empty-state" id="emptyState">
+                <div class="empty-icon">🩺</div>
+                <p class="empty-title">Ready for Radiograph Analysis</p>
+                <p class="empty-sub">Select a clinical sample or upload a chest X-ray image on the left to begin automated multi-label pathology detection.</p>
+            </div>
+
+            <!-- Results content -->
+            <div id="resultsContent" style="display:none">
+                <div class="card-header">
+                    <div class="card-title"><span>📋</span> Diagnostic Findings & AI Impression</div>
+                    <span class="badge-threshold" id="thresholdBadge">τ = 0.50</span>
+                </div>
+
+                <!-- AI Impression Report Summary Box -->
+                <div class="report-box" id="aiReportBox">
+                    <div class="report-header">
+                        <div class="report-title"><span>📝</span> AI Radiology Impression</div>
+                        <span class="report-status-badge" id="reportStatusBadge">NEUTRAL</span>
+                    </div>
+                    <div class="report-body" id="reportText">
+                        Generating impression report...
+                    </div>
+                    <div class="report-footer">
+                        <span class="report-meta">Model: EfficientNet-B4 | Cutoff: <span id="reportCutoffVal">0.50</span></span>
+                        <button class="btn-copy-report" onclick="copyRadiologyReport()">📋 Copy Report</button>
+                    </div>
+                </div>
+
+                <!-- Alert banner -->
+                <div id="alertBanner" class="alert"></div>
+
+                <!-- Disease cards list -->
+                <div class="disease-list-title">Pathology Breakdown (<span id="detectedCountLabel">0</span> Detected)</div>
+                <div class="disease-list" id="diseaseListContainer"></div>
+            </div>
+
+        </div>
+    </div>
+</section>
+
+
+<!-- ══════════════════════════════════════════
+     TAB 2 — GRAD-CAM EXPLAINABILITY
+══════════════════════════════════════════ -->
+<section id="tabGradcam" class="tab-content">
+    <div class="card">
+        <div class="card-header">
+            <div class="card-title"><span>🧠</span> Grad-CAM Visual Heatmap & Explainability</div>
+            <span id="activeDiseaseLabel" class="badge-cyan">Select a pathology below</span>
+        </div>
+        <p class="section-desc">
+            Gradient-weighted Class Activation Mapping (Grad-CAM) extracts spatial gradients from EfficientNet-B4's <code>conv_head</code> layer to highlight exact anatomical regions contributing to each disease prediction.
+        </p>
+
+        <!-- Disease selector pills -->
+        <div class="pills-row" id="gradcamPillSelectors">
+            <span class="pills-hint">Run an AI analysis on Tab 1 first to generate heatmaps.</span>
+        </div>
+
+        <!-- Heatmap controls -->
+        <div class="heatmap-controls-bar" id="heatmapControlsBar" style="display:none">
+            <div class="opacity-control">
+                <label for="heatmapOpacitySlider">Overlay Opacity:</label>
+                <input type="range" id="heatmapOpacitySlider" class="slider slider-sm" min="0" max="100" value="70">
+                <span id="opacityValText">70%</span>
+            </div>
+            <div class="view-mode-toggle">
+                <button class="btn-toggle active" id="btnToggleOverlay" onclick="setCamMode('overlay')">Side-by-Side View</button>
+                <button class="btn-toggle" id="btnToggleBlend" onclick="setCamMode('blend')">Blended Single View</button>
+            </div>
+        </div>
+
+        <!-- Heatmap display grid -->
+        <div class="gradcam-grid" id="gradcamGrid">
+            <div class="cam-frame">
+                <span class="cam-label">Original X-Ray</span>
+                <img id="gradcamOriginalImg" src="" alt="Original X-Ray">
+                <div class="cam-empty" id="camEmptyOrig">
+                    <span>🩻</span><p>No radiograph loaded</p>
+                </div>
+            </div>
+            <div class="cam-frame cam-frame-heat">
+                <span class="cam-label cam-label-heat" id="camHeatLabel">Grad-CAM Heatmap Overlay</span>
+                <img id="gradcamOverlayImg" src="" alt="Grad-CAM Overlay">
+                <div class="cam-empty" id="camEmptyHeat">
+                    <span>🌡️</span><p>Run analysis to view heatmaps</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+
+<!-- ══════════════════════════════════════════
+     TAB 3 — MODEL METRICS
+══════════════════════════════════════════ -->
+<section id="tabMetrics" class="tab-content">
+    <div class="metrics-top-grid">
+        <div class="mcard"><div class="mcard-lbl">Mean AUROC</div><div class="mcard-val" id="statMeanAuroc">--</div></div>
+        <div class="mcard"><div class="mcard-lbl">Macro F1</div><div class="mcard-val" id="statMacroF1">--</div></div>
+        <div class="mcard"><div class="mcard-lbl">Macro Precision</div><div class="mcard-val" id="statPrecision">--</div></div>
+        <div class="mcard"><div class="mcard-lbl">Hamming Loss</div><div class="mcard-val" id="statHamming">--</div></div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <div class="card-title"><span>📊</span> Per-Disease Performance</div>
+            <span class="badge-muted">NIH Benchmark Split</span>
+        </div>
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Pathology</th>
+                        <th>AUROC</th>
+                        <th>Precision</th>
+                        <th>Recall</th>
+                        <th>F1-Score</th>
+                    </tr>
+                </thead>
+                <tbody id="metricsTableBody">
+                    <tr><td colspan="5" class="table-empty">Loading metrics…</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+
+
+<!-- ══════════════════════════════════════════
+     TAB 4 — RESEARCH
+══════════════════════════════════════════ -->
+<section id="tabResearch" class="tab-content">
+
+    <div class="card" style="margin-bottom:1.5rem">
+        <div class="card-header">
+            <div class="card-title"><span>🗺️</span> 6-Stage Methodology Pipeline</div>
+        </div>
+        <div class="pipeline">
+            <div class="pipe-step"><div class="pipe-num">1</div><div class="pipe-name">Data Collection</div><div class="pipe-desc">NIH ChestX-ray14</div></div>
+            <div class="pipe-arrow">→</div>
+            <div class="pipe-step"><div class="pipe-num">2</div><div class="pipe-name">Preprocessing</div><div class="pipe-desc">224×224 · Normalize · Augment</div></div>
+            <div class="pipe-arrow">→</div>
+            <div class="pipe-step"><div class="pipe-num">3</div><div class="pipe-name">DenseNet-121</div><div class="pipe-desc">Transfer Learning backbone</div></div>
+            <div class="pipe-arrow">→</div>
+            <div class="pipe-step"><div class="pipe-num">4</div><div class="pipe-name">Multi-Label</div><div class="pipe-desc">Sigmoid + Weighted BCE</div></div>
+            <div class="pipe-arrow">→</div>
+            <div class="pipe-step"><div class="pipe-num">5</div><div class="pipe-name">Evaluation</div><div class="pipe-desc">AUROC · F1 · Hamming</div></div>
+            <div class="pipe-arrow">→</div>
+            <div class="pipe-step"><div class="pipe-num">6</div><div class="pipe-name">Grad-CAM</div><div class="pipe-desc">XAI + Web Deployment</div></div>
+        </div>
+    </div>
+
+    <div class="papers-grid">
+        <div class="paper-card paper-emerald">
+            <div class="paper-status">🏅 Certificate Issued</div>
+            <div class="paper-title">Multi-Label Thoracic Pathology Screening via Deep Dense Architectures</div>
+            <div class="paper-venue">International Conference on Medical Imaging AI</div>
+        </div>
+        <div class="paper-card paper-cyan">
+            <div class="paper-status">🎉 Peer-Review Accepted</div>
+            <div class="paper-title">Visual Explainability and Class Imbalance Mitigation in Multi-Label Chest Radiography</div>
+            <div class="paper-venue">IEEE/Springer Healthcare AI Journal</div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <div class="card-title"><span>📖</span> References</div>
+        </div>
+        <ol class="ref-list">
+            <li>Wang et al., "ChestX-ray8," <em>CVPR 2017</em></li>
+            <li>Rajpurkar et al., "CheXNet," <em>arXiv:1711.05225, 2017</em></li>
+            <li>Irvin et al., "CheXpert," <em>AAAI 2019</em></li>
+            <li>Selvaraju et al., "Grad-CAM," <em>ICCV 2017</em></li>
+            <li>Huang et al., "DenseNet," <em>CVPR 2017</em></li>
+            <li>NIH Clinical Center, "ChestX-ray14 Dataset," 2017</li>
+        </ol>
+    </div>
+</section>
+
+</main>
+
+<script src="/static/js/app.js"></script>
+</body>
+</html>

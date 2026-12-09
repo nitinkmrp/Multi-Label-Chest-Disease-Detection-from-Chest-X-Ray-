@@ -1,0 +1,22 @@
+# Git files to exclude from repository
+# Generated files
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.env
+*.egg-info/
+
+# IDE
+.vscode/
+.idea/
+
+# Model weights (pushed separately after training)
+models/*.pth
+
+# Dataset images (too large for GitHub; keep demo sample_*.jpg)
+static/samples/*.png
+
+# OS files
+.DS_Store
+Thumbs.db
